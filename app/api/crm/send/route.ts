@@ -28,6 +28,6 @@ export async function POST(req: Request) {
   }
   await recordOutbound(acct.workspace_id, acct.id, t.id, s.mid, b.data.text, "app", "sent");
   await p.query(`UPDATE ig_threads SET automation_paused = true, automation_paused_at = now(), last_read_at = now() WHERE id = $1`, [t.id]);
-  const m = (await p.query(`UPDATE ig_messages SET crm_at = now() WHERE mid_key = nbo_ig_mid_key($1) RETURNING mid_key`, [s.mid])).rows[0];
+  const m = (await p.query(`UPDATE ig_messages SET crm_at = now() WHERE ig_account_id = $2 AND nbo_ig_mid_key(mid) = nbo_ig_mid_key($1) RETURNING nbo_ig_mid_key(mid) AS mid_key`, [s.mid, acct.id])).rows[0];
   return NextResponse.json({ ok: true, mid: m?.mid_key ?? s.mid });
 }
