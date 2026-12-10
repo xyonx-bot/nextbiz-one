@@ -52,7 +52,7 @@ export async function crmSync(accountId: string): Promise<void> {
     // a second and third round pick up what arrived (or what the bot sent) meanwhile
     for (let round = 0; round < 3; round++) {
       const { rows } = await p.query(
-        `SELECT m.id, m.mid_key, m.direction, m.origin, m.body, m.created_at, t.id AS thread_id, t.igsid, t.username, t.name, t.automation_paused, t.automation_paused_at
+        `SELECT m.id, nbo_ig_mid_key(m.mid) AS mid_key, m.direction, m.origin, m.body, m.created_at, t.id AS thread_id, t.igsid, t.username, t.name, t.automation_paused, t.automation_paused_at
            FROM ig_messages m JOIN ig_threads t ON t.id = m.thread_id
           WHERE m.ig_account_id = $1 AND m.crm_at IS NULL AND m.status <> 'failed' AND m.created_at > now() - interval '2 days'
           ORDER BY m.created_at LIMIT 50`, [accountId]);
