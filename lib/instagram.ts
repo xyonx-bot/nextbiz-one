@@ -522,6 +522,8 @@ export async function processIgInbound(body: unknown, signatureValid: boolean): 
     const { igAutoReplyDm, igAutoReplyComment } = await import("./ig-automation");
     for (const f of fresh) await igAutoReplyDm(wsId, acctId, f.threadId, f.text);
     for (const c of freshComments) await igAutoReplyComment(wsId, acctId, c.commentId, c.text);
+    // copy new messages of our own account to the NextBiz CRM; never holds up the answer to Meta
+    void import("./crm").then((m) => m.crmSync(acctId)).catch(() => {});
   }
   return { stored, duplicate };
 }
