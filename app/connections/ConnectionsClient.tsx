@@ -6,6 +6,7 @@ import { Icon } from "@/components/Icon";
 import { AvatarPic } from "@/components/AvatarPic";
 import { announceChannels } from "@/components/AutoRefresh";
 import type { Channels } from "@/lib/channels";
+import { ConnectedApp } from "./ConnectedApp";
 
 /**
  * Connections — WhatsApp (Meta Embedded Signup), Instagram (Instagram Login) and Meta ads, each on its own.
@@ -391,6 +392,8 @@ export function ConnectionsClient({ channels, wa, waOwn, es, igReady, adsDemo }:
           )}
         </section>
       </div>
+
+      <ConnectedApp />
 
       <section className="card conn-faq">
         <div><span className="icon-tile sm grape"><Icon name="buildings" /></span><b>No Meta Business portfolio?</b><p>You don&apos;t need one first — the WhatsApp connect window creates it for you in a minute.</p></div>
