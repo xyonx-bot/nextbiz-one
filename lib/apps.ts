@@ -133,9 +133,10 @@ export async function appEvent(wsId: string, channel: string, messageId: string)
   const p = getPool();
   if (channel === "instagram") {
     const m = (await p.query(
-      `SELECT nbo_ig_mid_key(m.mid) AS id, m.direction, m.origin, m.body, m.created_at, t.igsid, t.username, t.name, a.username AS account
+      `SELECT nbo_ig_mid_key(m.mid) AS id, m.direction, m.origin, m.body, m.created_at, t.igsid, t.name, a.username AS account,
+              COALESCE(t.username, (SELECT c.from_name FROM ig_comments c WHERE c.ig_account_id = m.ig_account_id AND c.from_id = t.igsid AND c.from_name <> '' ORDER BY c.created_at DESC LIMIT 1)) AS username
          FROM ig_messages m JOIN ig_threads t ON t.id = m.thread_id JOIN ig_accounts a ON a.id = m.ig_account_id
-        WHERE m.id = $1 AND m.workspace_id = $2 AND m.status <> 'failed'`, [messageId, wsId])).rows[0];
+        WHERE m.id = $1 AND m.workspace_id = $2 AND m.status <> 'failed' AND m.mid NOT LIKE 'mock-%'`, [messageId, wsId])).rows[0]; // mock- = never really sent (account not connected)
     if (!m) return null;
     return {
       event: "message", channel, account: m.account, direction: m.direction,
