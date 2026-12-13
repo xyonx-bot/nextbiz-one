@@ -301,6 +301,8 @@ export async function igPublicReply(accountId: string, commentId: string, text: 
   return { ok: true, mid: j.id ?? `cr-${Date.now()}` };
 }
 
+const PROFILE_RETRY_MS = 6 * 3600000;
+
 /** Best-effort customer profile (User Profile API) — only for people who messaged the account. */
 async function fetchProfile(accountId: string, igsid: string): Promise<{ username?: string; name?: string; profile_pic?: string }> {
   const a = await tokenFor(accountId);
@@ -336,12 +338,21 @@ export async function igThreadAvatar(wsId: string, threadId: string): Promise<{ 
 
 /* ───────────────────────── threads + inbound ───────────────────────── */
 
-export async function ensureThread(wsId: string, accountId: string, igsid: string, username: string | null): Promise<{ id: string; created: boolean }> {
+/** inbound = the customer just wrote to us (not our own message, not a comment reply). */
+export async function ensureThread(wsId: string, accountId: string, igsid: string, username: string | null, inbound = false): Promise<{ id: string; created: boolean }> {
   const p = getPool();
-  const ex = await p.query(`SELECT id, username FROM ig_threads WHERE ig_account_id = $1 AND igsid = $2`, [accountId, igsid]);
-  if (ex.rows[0]) {
-    if (username && !ex.rows[0].username) await p.query(`UPDATE ig_threads SET username = $2 WHERE id = $1`, [ex.rows[0].id, username]);
-    return { id: ex.rows[0].id as string, created: false };
+  const ex = await p.query(`SELECT id, username, name, profile_pic_at FROM ig_threads WHERE ig_account_id = $1 AND igsid = $2`, [accountId, igsid]);
+  const t = ex.rows[0];
+  if (t) {
+    if (username && !t.username) await p.query(`UPDATE ig_threads SET username = $2 WHERE id = $1`, [t.id, username]);
+    // The first lookup often finds nothing (the chat began with our own message, before they wrote, or the account had no token).
+    // Ask again when they write, at most once every 6 hours, so the inbox and connected apps get a real name.
+    else if (inbound && !t.username && !t.name && (!t.profile_pic_at || Date.now() - new Date(t.profile_pic_at).getTime() >= PROFILE_RETRY_MS)) {
+      const prof = await fetchProfile(accountId, igsid).catch(() => ({} as Awaited<ReturnType<typeof fetchProfile>>));
+      await p.query(`UPDATE ig_threads SET profile_pic = COALESCE($2, profile_pic), profile_pic_at = now(), name = COALESCE(name, $3), username = COALESCE(username, $4) WHERE id = $1`,
+        [t.id, prof.profile_pic ?? null, prof.name ?? null, prof.username ?? null]);
+    }
+    return { id: t.id as string, created: false };
   }
   const prof = username ? { username } : await fetchProfile(accountId, igsid);
   const { rows } = await p.query(
@@ -387,7 +398,7 @@ export async function processIgInbound(body: unknown, signatureValid: boolean): 
     for (const m of e.messages) {
       const customer = m.isEcho ? m.recipientId : m.senderId;
       if (!customer) continue;
-      const th = await ensureThread(wsId, acctId, customer, m.isEcho ? null : m.senderName);
+      const th = await ensureThread(wsId, acctId, customer, m.isEcho ? null : m.senderName, !m.isEcho);
       const text = m.body ?? (m.attachment ? `[${m.attachment}]` : null);
       const q = await p.query(
         `INSERT INTO ig_messages (workspace_id, ig_account_id, thread_id, mid, sender_id, sender_name, body, raw, direction, status, origin)
