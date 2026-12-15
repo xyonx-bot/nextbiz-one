@@ -24,7 +24,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if (!t) return NextResponse.json({ error: "not found" }, { status: 404 });
   const hours = t.last_inbound_at ? (Date.now() - new Date(t.last_inbound_at).getTime()) / 3600000 : Infinity;
   if (hours >= 24) return NextResponse.json({ error: "Instagram only allows replies within 24 hours of the customer's last message.", window: "closed" }, { status: 403 });
-  const s = await igSendDm(t.ig_account_id, t.igsid, b.data.body);
+  const s = await igSendDm(t.ig_account_id, t.igsid, b.data.body, true);
   if (!s.ok) {
     await recordOutbound(t.workspace_id, t.ig_account_id, t.id, `failed-${Date.now()}`, b.data.body, "app", "failed", s.error);
     return NextResponse.json({ error: s.error }, { status: 422 });

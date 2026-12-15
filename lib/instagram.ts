@@ -1,6 +1,7 @@
 import { getPool } from "./db";
 import { verifySignature } from "./webhook";
 import { demoMedia, demoMsgId, isDemoId } from "./demo";
+import { relayTeamDm, usesTeamRelay } from "./ig-relay";
 
 /**
  * Instagram — "Instagram API with Instagram Login" (no Facebook Page needed).
@@ -265,12 +266,13 @@ async function sendErr(r: Response): Promise<IgSendResult> {
   return { ok: false, error: await metaErr(r), code };
 }
 
-/** DM to a customer (inside Instagram's 24-hour window). */
-export async function igSendDm(accountId: string, igsid: string, text: string): Promise<IgSendResult> {
+/** DM to a customer (inside Instagram's 24-hour window). `team`: typed by a person, see lib/ig-relay.ts. */
+export async function igSendDm(accountId: string, igsid: string, text: string, team = false): Promise<IgSendResult> {
   const a = await tokenFor(accountId);
   if (isDemoId(a.igUserId)) return { ok: true, mid: demoMsgId("dm") };
   if (!igLive() || !a.live) return { ok: true, mid: `mock-${Date.now()}-${Math.random().toString(36).slice(2, 8)}` };
   if (!a.token) return { ok: false, error: "Instagram isn't connected — reconnect in Settings." };
+  if (team && usesTeamRelay(a.igUserId)) return relayTeamDm(igsid, text);
   const r = await graphPost("/me/messages", a.token, { recipient: { id: igsid }, message: { text } });
   if (!r.ok) return sendErr(r);
   const j = (await r.json()) as { message_id?: string };

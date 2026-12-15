@@ -34,7 +34,7 @@ export async function POST(req: Request) {
         WHERE t.workspace_id = $1 AND t.igsid = $2 ORDER BY t.last_inbound_at DESC NULLS LAST LIMIT 1`, [ws, b.to])).rows[0];
     if (!t) return no(404, "not_found", "This chat was not found.");
     if (closed(t.last_inbound_at)) return no(403, "window_closed", "Instagram only allows replies within 24 hours of their last message.");
-    const s = await igSendDm(t.ig_account_id, t.igsid, b.text);
+    const s = await igSendDm(t.ig_account_id, t.igsid, b.text, team);
     if (!s.ok) {
       await recordOutbound(ws, t.ig_account_id, t.id, `failed-${Date.now()}`, b.text, team ? "app" : "automation", "failed", s.error);
       return no(422, "not_sent", s.error);
